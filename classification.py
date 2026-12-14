@@ -168,7 +168,7 @@ class Evaluation:
 
     def per_class(self) -> pd.DataFrame:
         precision, recall, f1, support = precision_recall_fscore_support(
-            self.y_true, self.y_pred, labels=self.labels, zero_division=0)
+            self.y_true, self.y_pred, labels=self.labels, average=None, zero_division=0)
         return pd.DataFrame({"precision": precision, "recall": recall, "f1": f1, "support": support},
                             index=self.labels)
 
@@ -309,8 +309,9 @@ def plot_model_comparison(evaluations: dict[str, Evaluation],
     everything = [v for name in names for m in metrics for v in values[name][m]]
     low, high = max(0.0, min(everything) - 0.05), min(1.0, max(everything) + 0.05)
 
+    extra_top = 0.55 if title else 0.2
     fig, axes = plt.subplots(1, len(metrics), sharey=True, sharex=True,
-                             figsize=(2.9 * len(metrics) + 1.9, 0.5 * len(rows) + 1.8))
+                             figsize=(2.9 * len(metrics) + 2.1, 0.5 * len(rows) + 1.8 + extra_top))
     axes = np.atleast_1d(axes)
     fig.patch.set_facecolor(SURFACE)
     y = np.arange(len(rows))
@@ -323,7 +324,7 @@ def plot_model_comparison(evaluations: dict[str, Evaluation],
             ax.scatter(values[name][metric], y, s=70, color=color, edgecolors=SURFACE, linewidths=2, zorder=3)
         ax.axhline(len(labels) - 0.5, color=GRID, linewidth=0.8)  # sets the average apart
         ax.set_title("F1" if metric == "f1" else metric.capitalize(), loc="left", fontsize=11,
-                     color=TEXT_PRIMARY)
+                     color=TEXT_PRIMARY, pad=10)
         ax.set_xlim(low, high)
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.2f}"))
     axes[0].set_yticks(y, rows)
@@ -333,11 +334,15 @@ def plot_model_comparison(evaluations: dict[str, Evaluation],
     legend = [Line2D([], [], marker="o", linestyle="", markersize=9, markerfacecolor=color,
                      markeredgecolor=SURFACE, markeredgewidth=2, label=name)
               for name, color in zip(names, SERIES_COLORS)]
-    fig.legend(handles=legend, loc="upper right", bbox_to_anchor=(1, 1), ncol=len(names), frameon=False,
-               fontsize=10, labelcolor=TEXT_SECONDARY)
     if title:
-        fig.suptitle(title, x=0.01, y=0.99, ha="left", fontsize=13, color=TEXT_PRIMARY)
-    fig.tight_layout()  # also leaves room for the title
+        fig.suptitle(title, x=0.01, y=0.98, ha="left", fontsize=12.5, fontweight="bold", color=TEXT_PRIMARY)
+        fig.legend(handles=legend, loc="upper left", bbox_to_anchor=(0.005, 0.90), ncol=len(names),
+                   frameon=False, fontsize=9.5, labelcolor=TEXT_SECONDARY, handletextpad=0.4, columnspacing=1.4)
+        fig.tight_layout(rect=(0, 0, 1, 0.82))
+    else:
+        fig.legend(handles=legend, loc="upper left", bbox_to_anchor=(0.005, 0.99), ncol=len(names),
+                   frameon=False, fontsize=9.5, labelcolor=TEXT_SECONDARY)
+        fig.tight_layout(rect=(0, 0, 1, 0.90))
     return fig
 
 
