@@ -38,11 +38,11 @@ from sklearn.metrics import (
     adjusted_rand_score,
     davies_bouldin_score,
     f1_score,
+    homogeneity_completeness_v_measure,
     normalized_mutual_info_score,
     roc_auc_score,
     roc_curve,
     silhouette_score,
-    v_measure_score,
 )
 from sklearn.model_selection import StratifiedKFold
 from sklearn.neighbors import NearestNeighbors
@@ -460,6 +460,38 @@ def extract_class_scores(clf: BaseEstimator, X, labels: list[str]) -> np.ndarray
     return aligned
 
 
+def bootstrap_macro_f1_ci(
+    y_true: pd.Series,
+    y_pred: pd.Series,
+    labels: list[str],
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> tuple[float, float, float]:
+    """Compute non-parametric bootstrap standard error and 95% CI for Macro F1 on the test set."""
+    label_to_id = {c: i for i, c in enumerate(labels)}
+    yt = y_true.map(label_to_id).to_numpy(dtype=np.int64)
+    yp = y_pred.map(label_to_id).to_numpy(dtype=np.int64)
+    n = len(yt)
+    k_cls = len(labels)
+    rng = np.random.default_rng(seed)
+
+    # Vectorized confusion-cell encoding: cell = yt * K + yp in [0, K^2 - 1]
+    cells = yt * k_cls + yp
+    boot_scores = np.empty(n_boot, dtype=np.float64)
+    diag_idx = np.arange(k_cls)
+    for b in range(n_boot):
+        sample_cells = cells[rng.integers(0, n, size=n)]
+        cm = np.bincount(sample_cells, minlength=k_cls * k_cls).reshape(k_cls, k_cls)
+        tp = cm[diag_idx, diag_idx].astype(np.float64)
+        denom = cm.sum(axis=1) + cm.sum(axis=0)
+        f1s = np.divide(2.0 * tp, denom, out=np.zeros(k_cls, dtype=np.float64), where=denom > 0)
+        boot_scores[b] = f1s.mean()
+
+    se = float(np.std(boot_scores, ddof=1))
+    ci_low, ci_high = (float(v) for v in np.percentile(boot_scores, [2.5, 97.5]))
+    return se, ci_low, ci_high
+
+
 def compute_ovr_roc_metrics(
     y_true: pd.Series,
     y_scores: np.ndarray,
@@ -673,9 +705,11 @@ def evaluate_clustering(
 
     # External alignment against true ASRS `Primary Problem` labels:
     # reported both across all samples and across non-noise clustered points.
+    # Note: arithmetic NMI equals V-measure (beta=1.0), so we report Homogeneity and Completeness
+    # separately instead of duplicating NMI as V-measure.
     ari_all = float(adjusted_rand_score(y_true, labels))
     nmi_all = float(normalized_mutual_info_score(y_true, labels))
-    v_all = float(v_measure_score(y_true, labels))
+    hom_all, comp_all, _ = homogeneity_completeness_v_measure(y_true, labels)
 
     if non_noise.sum() >= 10 and n_clusters >= 2:
         ari_clean = float(adjusted_rand_score(y_true.iloc[non_noise], labels[non_noise]))
@@ -690,7 +724,8 @@ def evaluate_clustering(
         "davies_bouldin": dbi,
         "ARI": ari_all,
         "NMI": nmi_all,
-        "V_measure": v_all,
+        "homogeneity": float(hom_all),
+        "completeness": float(comp_all),
         "ARI_non_noise": ari_clean,
         "NMI_non_noise": nmi_clean,
     }
@@ -703,9 +738,16 @@ def run_clustering_grid(
     n_clusters: int = 4,
     dbscan_min_samples: int = 10,
     seed: int = 42,
+    fitted_embeddings: dict[str, FittedEmbedding] | None = None,
+    sample_indices: np.ndarray | None = None,
     verbose: bool = True,
 ) -> tuple[pd.DataFrame, dict[tuple[str, str], np.ndarray], dict[str, np.ndarray]]:
     """Run K-Means, Agglomerative, and DBSCAN across multiple text representations.
+
+    When `fitted_embeddings` is provided (recommended), reuses the feature spaces learned on
+    the full `train` corpus (slicing `Z_train[sample_indices]` when clustering a stratified
+    subset of `train`, or transforming `texts` via the fitted transformer) rather than
+    re-fitting Word2Vec/Doc2Vec/SVD on a small clustering subsample.
 
     L2-normalizes vectors for K-Means and Ward Agglomerative (so Euclidean distance is
     monotonically equivalent to Cosine distance on the unit hypersphere, except where
@@ -716,10 +758,20 @@ def run_clustering_grid(
     feature_matrices: dict[str, np.ndarray] = {}
 
     for spec in specs:
-        transformer = clone(spec.transformer)
-        t0 = time.perf_counter()
-        Z_raw = transformer.fit_transform(texts)
-        emb_sec = time.perf_counter() - t0
+        if fitted_embeddings is not None and spec.name in fitted_embeddings:
+            f_emb = fitted_embeddings[spec.name]
+            if sample_indices is not None:
+                Z_raw = f_emb.Z_train[sample_indices]
+                emb_sec = f_emb.fit_seconds
+            else:
+                t0 = time.perf_counter()
+                Z_raw = f_emb.transformer.transform(texts)
+                emb_sec = time.perf_counter() - t0
+        else:
+            transformer = clone(spec.transformer)
+            t0 = time.perf_counter()
+            Z_raw = transformer.fit_transform(texts)
+            emb_sec = time.perf_counter() - t0
 
         # Keep L2-normalized dense representation for unit-sphere spherical K-Means / Ward / Cosine.
         Z_unit = _l2_normalize_rows(Z_raw)
@@ -777,7 +829,11 @@ def run_clustering_grid(
 
 
 def compare_bow_similarity_effects(
-    texts: pd.Series, y_true: pd.Series, n_clusters: int = 4, seed: int = 42
+    texts: pd.Series,
+    y_true: pd.Series,
+    n_clusters: int = 4,
+    seed: int = 42,
+    train_texts: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Empirical check of why raw BoW struggles with Euclidean & Cosine vs TF-IDF & SVD (LSA).
 
@@ -785,13 +841,20 @@ def compare_bow_similarity_effects(
     2. Raw BoW + Cosine Agglomerative / K-Means suffers from high-frequency generic aviation terms
        ('aircraft', 'flight', 'on', 'not') dominating dot products without IDF down-weighting.
     3. TF-IDF and TF-IDF + SVD (LSA) suppress common corpus words and denoise sparse dimensions.
+
+    When `train_texts` is provided, fits vocabulary, IDF weights, and SVD axes on the full
+    training corpus before transforming `texts`.
     """
-    bow = CountVectorizer(max_features=3000, ngram_range=(1, 2)).fit_transform(texts)
-    bbow = CountVectorizer(binary=True, max_features=3000, ngram_range=(1, 2)).fit_transform(texts)
-    tfidf = TfidfVectorizer(sublinear_tf=True, max_features=3000, ngram_range=(1, 2)).fit_transform(texts)
-    lsa = Normalizer(copy=False).fit_transform(
-        SafeTruncatedSVD(n_components=100, random_state=seed).fit_transform(tfidf)
-    )
+    fit_corpus = train_texts if train_texts is not None else texts
+    bow_vec = CountVectorizer(max_features=3000, ngram_range=(1, 2)).fit(fit_corpus)
+    bbow_vec = CountVectorizer(binary=True, max_features=3000, ngram_range=(1, 2)).fit(fit_corpus)
+    tfidf_vec = TfidfVectorizer(sublinear_tf=True, max_features=3000, ngram_range=(1, 2)).fit(fit_corpus)
+    svd_vec = SafeTruncatedSVD(n_components=100, random_state=seed).fit(tfidf_vec.transform(fit_corpus))
+
+    bow = bow_vec.transform(texts)
+    bbow = bbow_vec.transform(texts)
+    tfidf = tfidf_vec.transform(texts)
+    lsa = Normalizer(copy=False).fit_transform(svd_vec.transform(tfidf))
 
     doc_lengths = np.asarray(bow.sum(axis=1)).ravel()
     configs = [

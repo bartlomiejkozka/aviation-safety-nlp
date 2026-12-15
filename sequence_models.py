@@ -554,12 +554,13 @@ def evaluate_by_narrative_length(
     y_test: pd.Series,
     evaluations: dict[str, Evaluation],
     labels: list[str],
+    max_len: int | None = None,
 ) -> pd.DataFrame:
     """Compare Macro F1 across Short, Medium, and Long ASRS narratives.
 
-    Provides direct physical evidence of how Vanilla RNN degrades on longer sequences
-    (where early causal tokens must traverse 140+ recurrent steps) compared to
-    gated LSTM/BiLSTM, convolutional TextCNN, and bag-of-words TF-IDF.
+    When `max_len` is provided, also reports `Truncated (%)` — the share of test narratives
+    in each bucket whose token count exceeds `max_len` (truncated in fixed-length sequence
+    models while bag-of-words baselines observe all tokens).
     """
     token_counts = test_texts.apply(lambda s: len(simple_tokens(str(s))))
     q1, q2 = np.quantile(token_counts, [1 / 3, 2 / 3])
@@ -574,6 +575,8 @@ def evaluate_by_narrative_length(
     rows = []
     for bucket_name, mask in buckets:
         row: dict[str, Any] = {"Length bucket": bucket_name, "Test reports": int(mask.sum())}
+        if max_len is not None:
+            row["Truncated (%)"] = float((token_counts[mask] > max_len).mean() * 100.0)
         y_sub = y_test[mask]
         for model_name, ev in evaluations.items():
             p_sub = ev.y_pred[mask]
@@ -634,7 +637,8 @@ def plot_length_bucket_f1(
     title: str = "Test Macro F1 across narrative length buckets",
 ):
     """Line chart comparing Macro F1 across Short, Medium, and Long narratives."""
-    model_cols = [c for c in length_df.columns if c != "Test reports"]
+    meta_cols = {"Test reports", "Truncated (%)"}
+    model_cols = [c for c in length_df.columns if c not in meta_cols]
     x = np.arange(len(length_df))
 
     fig, ax = plt.subplots(figsize=(8.8, 4.1))
