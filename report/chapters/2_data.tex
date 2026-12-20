@@ -1,0 +1,64 @@
+\chapter{What goes wrong in the sky?}
+\label{ch:data}
+
+Before we trained any model, we looked at the data itself. This part was not required for the classification, but it shows why these reports are worth the work.
+
+We collected 243,290 reports. Besides the text, every report has fields filled in by ASRS experts, such as the phase of the flight, the type of event and the main cause. This main cause is called \textbf{Primary Problem}. In this chapter we use the 91,861 reports from June 2009 or later, because in 2009 the list of causes was changed, and older reports cannot be compared with newer ones in a fair way.
+
+\section{The most common causes}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{causes}
+\caption{Causes of events in reports since June 2009. (a)~Main cause of the event (the nine most common). The four causes used in this project are blue. (b)~Human factors named by the experts, as a share of the reports in which at least one was named. One report can have several.}
+\label{fig:causes}
+\end{figure}
+
+Figure~\ref{fig:causes}a shows that \textbf{people are the most common cause} (34\%), just before technical problems with the aircraft (29\%). Weather, which many passengers are afraid of, is the main cause in fewer than 4\% of the reports.
+
+What does ``human factors'' mean in practice? Figure~\ref{fig:causes}b gives the answer. In more than half of these reports somebody lost \emph{situational awareness}, which means that they did not have a correct picture of what was going on around them. In almost 40\% people did not understand each other. Tiredness is named in only 3\%. So the typical problem is not a pilot who cannot fly. It is a good professional who missed or misunderstood one piece of information.
+
+\section{The cause depends on the moment of the flight}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.95\textwidth]{phases}
+\caption{Main cause in each phase of the flight. The missing part up to 100\% belongs to the other causes.}
+\label{fig:phases}
+\end{figure}
+
+A flight has its own rhythm, and we can see it in the data (Figure~\ref{fig:phases}). On the ground and close to landing, when there is a lot of talking and many decisions to make, human factors are first. During climb, when the engines work hard, more than half of the reports are about the aircraft. Weather is most visible in cruise and during landing. It also has its season: it is the main cause in almost 5\% of the reports from January and February, and in only 2.4\% of those from September and October.
+
+The cause also changes what happens next (Table~\ref{tab:outcomes}). A technical problem often ends with a landing in emergency condition or a return to the airport. With human factors the crew more often has to make a sudden move to avoid something, or nothing happens at all. The second case is the dangerous one, because it is easy to forget an event that had no effect. This is exactly why people should write it down.
+
+\begin{table}[ht]
+\centering\small
+\caption{What happened after the event, as a share of the reports with each main cause.}
+\label{tab:outcomes}
+\begin{tabular}{lrrrr}
+\toprule
+Result & Human Factors & Aircraft & Procedure & Weather\\
+\midrule
+Crew took evasive action & \textbf{23.2\%} & 7.6\% & 19.2\% & 18.7\%\\
+Landed in emergency condition & 1.9\% & \textbf{31.0\%} & 1.4\% & 3.6\%\\
+Returned to the departure airport & 1.7\% & \textbf{22.5\%} & 1.6\% & 2.3\%\\
+Landed at a different airport (diverted) & 1.8\% & \textbf{20.3\%} & 1.2\% & 12.5\%\\
+Aircraft damaged & 5.9\% & 7.3\% & 2.7\% & \textbf{8.4\%}\\
+Nothing reported & 18.3\% & 3.5\% & \textbf{21.9\%} & 6.3\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The text shows new dangers}
+
+The fixed list of causes does not change often, but the world does. We counted how many reports contain a few chosen words, and the result is very clear (Figure~\ref{fig:dangers}).
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{new_dangers}
+\caption{Share of reports that mention a topic, year by year. The number is the highest value. Data for 2026 ends in August.}
+\label{fig:dangers}
+\end{figure}
+
+In 2020 about every seventh report mentioned COVID-19. In 2022 pilots wrote about 5G networks, at the time when there was a discussion about their effect on aircraft instruments. Since 2023 there are many more reports about jammed or false GPS signals. Drones grow almost every year and appear in 7.6\% of the reports from 2026. The list of causes does not show this, but the \emph{words} do. This is the best argument we know for analysing the text and not only the tables.
+
+\section{What we have to remember}
+
+ASRS data has limits, and NASA describes them openly~\cite{asrsabout}. Reports are voluntary, so they do not show how often something \emph{really} happens. They show how often people write about it. The reports are also not checked by an investigation. This is why we always say ``share of reports'' and never ``probability of an accident''.

@@ -1,0 +1,60 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+On 1 December 1974 a passenger plane, TWA Flight~514, was coming in to land near Washington. The crew misunderstood an instruction, went down too early and hit a mountain. All 92 people on board died. The saddest part came out during the investigation: a few weeks earlier, another crew from a different airline had made \emph{the same mistake at the same place}, and had missed the same mountain by luck. They told their own company about it. But there was no way to warn anybody else~\cite{callback204,faa514}.
+
+The warning existed. It just did not reach the people who needed it.
+
+This accident was the reason to create the \textbf{Aviation Safety Reporting System (ASRS)}, run by NASA since 1976. The idea is simple. When something goes wrong in the air or on the ground, a pilot, an air traffic controller, a mechanic or a member of the cabin crew can describe it in their own words. The report is voluntary, names are removed, and the goal is to learn, not to punish. By the end of 2025 people had sent more than 2.3~million such reports~\cite{asrsbrief}.
+
+\section{Why we chose this data}
+
+We wanted to work on text where a good analysis can really matter. Most of these reports describe events that \emph{almost} became an accident. This is what makes them so valuable: an accident tells us what went wrong when it is already too late, and a report like this tells us while everybody is still alive. If we know which problems come back most often, we can work on them first and lower the chance of the next accident.
+
+The reports are also very honest. This is a real one, written by an air traffic controller:
+
+\begin{story}
+\textit{``I accidentally gave [aircraft] an assigned altitude of 2,000 feet when the MVA (Minimum Vectoring Altitude) was 2,400 feet in his current area. I intended to give the pilot 3,000 feet. I should have had more focus.''}\hfill{\small (ASRS report 1590557)}
+\end{story}
+
+It is only three sentences long, but it says what happened, how it happened and why. No table of numbers can tell us this. The problem is the scale. The public database contains over \textbf{243,000 reports} and about \textbf{62 million words}. One person, reading eight hours a day, would need about two years to read it all. Today, trained experts read the reports and give each one a main cause by hand. So we asked: \textbf{can a computer read a report and tell what caused the problem?}
+
+\section{Where the data comes from}
+
+We did not want to use a ready, already cleaned dataset. We built our own corpus from raw reports. The database was open to everyone on the NASA website, but it allowed only small exports, so we downloaded the reports part by part, mostly with our own program, and joined them into one file. In this way we collected the whole public database, from January 1988 to August 2026. (We were lucky with the timing: about a week after we chose this data, the online database stopped being available. The NASA website only says ``system maintenance'', and it was still offline when we were finishing this report~\cite{asrsdb}.)
+
+\section{What we do in this project, step by step}
+
+Our main task is \textbf{text classification}: the input is the text of a report, and the output is one of four main causes: \cls{Human Factors}, \cls{Aircraft}, \cls{Procedure} or \cls{Weather}. A report is unstructured data, but a model needs numbers, so first we have to turn one into the other. We follow the steps of a typical data mining process~\cite{han2012,lane2019}:
+
+\begin{enumerate}[leftmargin=6mm]
+\item \textbf{Data acquisition.} We collect the raw reports, look at what they say (Chapter~\ref{ch:data}) and select 20,000 of them for the models.
+\item \textbf{Data cleaning and text preprocessing.} We split the text into tokens, expand aviation short forms, correct the spelling, use lemmatization and remove stop words and punctuation (Chapter~\ref{ch:methods}).
+\item \textbf{Feature generation.} We change every document into a vector. We start with the simplest methods (binary Bag of Words, Bag of Words and TF-IDF), then use SVD to find hidden topics, and finish with embeddings: Word2Vec and Doc2Vec.
+\item \textbf{Model training.} We train five classic classifiers on these vectors, and four neural networks that read the tokens in order: RNN, LSTM, BiLSTM and TextCNN.
+\item \textbf{Evaluation.} We compare all models on the same test set with macro F1, accuracy and AUROC (Chapter~\ref{ch:results}), and use the confusion matrix to study the mistakes (Chapter~\ref{ch:errors}).
+\item \textbf{Clustering.} At the end we hide the labels and check if the reports form the same groups by themselves (Chapter~\ref{ch:clustering}).
+\end{enumerate}
+
+We go from simple to complex on purpose, because we want to see what each new level really gives. In this way we try to answer four questions:
+
+\begin{enumerate}[label=\textbf{Q\arabic*.}, leftmargin=10mm]
+\item How well can a computer find the main cause of an incident from the text alone?
+\item Which method of feature generation works best, and do we need a neural network?
+\item Where do the models make mistakes, and why?
+\item If we hide the labels, will clustering find the same groups?
+\end{enumerate}
+
+\section{What we found, in short}
+
+\begin{story}
+\begin{itemize}[leftmargin=4mm]
+\item \textbf{People, not machines or storms, are the most common cause} in the reports. Usually somebody missed or misunderstood one piece of information.
+\item \textbf{The words show new dangers} that the fixed list of causes does not: 5G networks in 2022, false GPS signals since 2023, and more and more drones.
+\item \textbf{A computer finds the right cause in about four out of five reports.}
+\item \textbf{The simplest methods did an excellent job.} Bag of Words gave the best macro F1 of all 62 models (0.705), and TF-IDF gave the best accuracy (79.7\%). Newer and more complex models did not beat them.
+\item \textbf{Many ``mistakes'' of the model are not really mistakes.} In 64\% of them the model pointed to something that the NASA expert also wrote down as a part of the problem.
+\end{itemize}
+\end{story}
+
+We also built a small application for running such experiments (Chapter~\ref{ch:app}). The answers to the four questions are in Chapter~\ref{ch:conclusions}.

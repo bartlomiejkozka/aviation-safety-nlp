@@ -1,0 +1,21 @@
+\chapter{Application}
+\label{ch:app}
+
+A notebook is good for one planned set of experiments, but every new question needs a change in the code. For this reason we also built a small web application in Streamlit (Figure~\ref{fig:app}). It reads the full file with 243,000 reports and uses the same code as our experiments.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.95\textwidth]{app}
+\caption{The application after a run with default settings (6,000 reports, so the results are lower than in Chapter~\ref{ch:results}).}
+\label{fig:app}
+\end{figure}
+
+The user can do everything without writing code:
+\begin{itemize}
+\item choose \textbf{what to predict}: not only the main cause, but also for example the phase of the flight, the type of event or the weather conditions;
+\item choose the classes, the years and the number of reports;
+\item choose the methods of feature generation (also transformers) and the models;
+\item compare the results in tables and charts, and save them to a file;
+\item read the reports on which the model was wrong.
+\end{itemize}
+
+A run with default settings takes less than a minute on a laptop when the texts are already preprocessed. Thanks to this, anybody can repeat our comparison or ask a new question of the same data in a few clicks.

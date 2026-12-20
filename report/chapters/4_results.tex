@@ -1,0 +1,125 @@
+\chapter{Results}
+\label{ch:results}
+
+\section{Classic models}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.86\textwidth]{heatmap_vector}
+\caption{Macro F1 on the test set for 10 kinds of vectors and 5 classifiers. Higher (darker) is better.}
+\label{fig:heat}
+\end{figure}
+
+Figure~\ref{fig:heat} shows all 50 results. The best one is \textbf{0.705} for word counts (BoW) with RBF SVM. For comparison, always choosing the biggest class gives 0.15, and random guessing gives 0.26. We can see three things:
+
+\begin{itemize}
+\item \textbf{The choice of the classifier is as important as the choice of the vectors.} RBF SVM is the best in every row. Random Forest is the worst in every row, but Section~\ref{sec:threshold} shows that this can be repaired.
+\item \textbf{Simple methods are very strong.} Bag of Words has the best macro F1 of all, and TF-IDF with the same classifier has the best accuracy (0.797). With the two linear models (Logistic Regression and Linear SVM), BBoW, BoW and TF-IDF are all better than every dense vector.
+\item \textbf{Short vectors can be enough, but they need a curved border.} Skip-gram with TF-IDF weights has only 100 dimensions and gets 0.698 with RBF SVM, the same as TF-IDF with 3,000. With Linear SVM it gets only 0.662, while TF-IDF stays at 0.693.
+\end{itemize}
+
+\section{Does preprocessing help?}
+\label{sec:textforms}
+
+To see what preprocessing gives, we trained the same models on three versions of the text: raw text (only in lowercase), lemmas and stems. Stems were made from the cleaned lemmas with the Snowball stemmer.
+
+\begin{table}[ht]
+\centering\small
+\caption{Macro F1 on the test set for three versions of the text, and 5-fold cross-validation on the training set (mean $\pm$ standard deviation). Vocabulary is the number of different words in the training corpus. This is a separate run on rebuilt data, so the values can differ a little from Figure~\ref{fig:heat}.}
+\label{tab:textforms}
+\begin{tabular}{llrrrr}
+\toprule
+Vectors & Model & Raw text & Lemmas & Stems & Cross-validation (lemmas)\\
+\midrule
+BBoW & Linear SVM & 0.652 & 0.676 & 0.682 & $0.675\pm0.012$\\
+BoW & Linear SVM & 0.673 & 0.689 & 0.691 & $0.684\pm0.008$\\
+TF-IDF & Linear SVM & 0.664 & 0.690 & 0.694 & $0.681\pm0.012$\\
+BoW & Na\"ive Bayes & 0.625 & 0.638 & 0.637 & $0.639\pm0.004$\\
+\midrule
+\multicolumn{2}{l}{Vocabulary} & 29,839 & 24,557 & 18,825 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Preprocessing helps: TF-IDF with Linear SVM goes from 0.664 to 0.690, and the vocabulary becomes smaller (Table~\ref{tab:textforms}). Between lemmatization and stemming there is almost no difference (at most 0.006), so we stay with lemmas, which are easier to read.
+
+The table also gives two more checks. First, \textbf{cross-validation} gives almost the same values as our test set, so the good results of the simple methods are not just a lucky split. Second, Na\"ive Bayes, the simplest classifier for text, gets 0.638. It is a good reference point, but it is clearly weaker than Linear SVM on the same Bag of Words.
+
+\section{Sequence networks}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.72\textwidth]{heatmap_sequence}
+\caption{Macro F1 of the sequence networks, for three kinds of starting word vectors.}
+\label{fig:seq}
+\end{figure}
+
+Reading words in order did not beat counting them (Figure~\ref{fig:seq}). The best networks, BiLSTM and TextCNN, get 0.686. However, TextCNN has the best AUROC of all 62 models (\textbf{0.917}), and BiLSTM finds 90\% of the weather reports, while TF-IDF with RBF SVM finds 74\%. TextCNN is also about seven times faster to train than BiLSTM.
+
+Why are the simple RNN (0.563) and LSTM (0.651) weaker? They make the decision from their last state. A simple RNN loses the effect of a token after a few steps. LSTM has a memory state, so it is better, but it can still forget the beginning of a long story. BiLSTM and TextCNN use pooling, so they look at all positions in the text and take the strongest signals. Starting from Word2Vec also helps: LSTM gains about 0.06 and BiLSTM about 0.04 compared with a random start.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.66\textwidth]{final_rnn_vs_length}
+\caption{Quality for short, medium and long reports (after cleaning).}
+\label{fig:length}
+\end{figure}
+
+All models that we checked are weaker on long reports than on medium ones (Figure~\ref{fig:length}), and BiLSTM loses the most among the good ones. One reason is our limit: 91\% of the long reports have more than 180 tokens, so the networks do not see the end of the story. TF-IDF always sees the whole text.
+
+\section{Is the best model really the best?}
+
+\begin{table}[ht]
+\centering\small
+\caption{Selected models. Time is for training only the classifier, without creating the vectors. The networks used a GPU.}
+\label{tab:best}
+\begin{tabular}{llrrrr}
+\toprule
+Vectors & Model & Macro F1 & Accuracy & AUROC & Time\\
+\midrule
+BoW & RBF SVM & \textbf{0.705} & 0.784 & 0.906 & 217 s\\
+TF-IDF & RBF SVM & 0.698 & \textbf{0.797} & 0.911 & 231 s\\
+Skip-gram + TF-IDF & RBF SVM & 0.698 & 0.774 & 0.910 & 12 s\\
+Doc2Vec PV-DBOW & RBF SVM & 0.696 & 0.779 & 0.908 & 15 s\\
+TF-IDF & Linear SVM & 0.693 & 0.784 & 0.898 & \textbf{1.3 s}\\
+Skip-gram & BiLSTM & 0.686 & 0.789 & 0.916 & 51 s\\
+Skip-gram & TextCNN & 0.686 & 0.768 & \textbf{0.917} & 6.9 s\\
+TF-IDF & Logistic Regression & 0.680 & 0.754 & 0.912 & 8.9 s\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The results at the top are very close (Table~\ref{tab:best}), so we checked if the differences are real. For the winner the 95\% range of macro F1 is 0.686--0.723. When we compare models directly on the same test reports, the advantage of BoW + RBF SVM over TF-IDF + RBF SVM is 0.007, with a range from $-0.004$ to $+0.019$. This range contains zero, so \textbf{we cannot say that one of them is better}. The same is true for Skip-gram + TF-IDF. The advantage over Logistic Regression (0.025, range 0.011--0.039) is real.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.66\textwidth]{time_vs_f1}
+\caption{Training time and quality of all 62 models. The best place is the upper left corner.}
+\label{fig:time}
+\end{figure}
+
+If the quality is similar, we should look at the cost. Figure~\ref{fig:time} makes the choice easy. \textbf{Linear SVM on TF-IDF} gets 0.693 after 1.3 seconds of training. The winner needs over 160 times more time for 0.012 more.
+
+\section{Do modern transformers help?}
+
+We also asked if a big ready-made language model would be better. Transformers use self-attention, so the vector of a word depends on its context. We took two models trained by others on general text, MiniLM and MPNet~\cite{reimers2019}, used them to create document embeddings, and trained the same classifiers on the same data. The best results were 0.673 for MiniLM and 0.694 for MPNet, both with RBF SVM. This is close to our best models, but not better. General models know English, but they do not know much about cockpits. NASA researchers came to a similar point and trained their own version of BERT on aviation reports~\cite{andrade2023}. We did not train the transformers further on our data, and this could improve them.
+
+\section{Changing the decision rule}
+\label{sec:threshold}
+
+A model gives a score for each class, and normally we take the highest one. With unequal classes this may be a bad rule, because the small classes lose too often. So we looked for better weights of the classes, using only training data, and then checked them on the test set.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.8\textwidth]{thresholds}
+\caption{Effect of a better decision rule for ten models.}
+\label{fig:thr}
+\end{figure}
+
+The effect is big for Random Forest (Figure~\ref{fig:thr}): with Doc2Vec it goes from 0.530 to 0.662. Before the change this model \emph{never} gave a correct answer for \cls{Procedure}. The forest had the right knowledge, but the rule did not let it speak. TextCNN and BiLSTM also improve, to 0.702 and 0.701, so they join the top group. SVM models do not need this step.
+
+\section{Would more data help?}
+\label{sec:moredata}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.58\textwidth]{learning_curve}
+\caption{Quality of TF-IDF + Linear SVM for different sizes of the training set. For up to 8,000 reports we show the average of five random samples with the standard deviation.}
+\label{fig:lc}
+\end{figure}
+
+Each time we double the number of recent reports, the result gets a little better (Figure~\ref{fig:lc}). But when we add 50,000 \emph{older} reports, it does not grow. It even falls a little, from 0.690 to 0.681. Fresh data seems to be more useful than a lot of data, probably because the topics and the way of choosing the cause change with time.

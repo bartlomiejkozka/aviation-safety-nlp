@@ -1,0 +1,115 @@
+\chapter{Methods: from raw text to a model}
+\label{ch:methods}
+
+Figure~\ref{fig:pipeline} shows the whole pipeline. The sections below describe its steps in the same order, together with the reasons for our choices. All selected reports together are our \textbf{corpus}, and one report is one \textbf{document}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[b/.style={draw=accent, fill=accent!6, rounded corners=1mm, align=center, font=\footnotesize, text width=26mm, minimum height=14mm, inner sep=1mm}, >=stealth, node distance=4mm]
+\node[b](a){\textbf{Data acquisition}\\243,290 reports, 20,000 selected};
+\node[b,right=of a](c){\textbf{Preprocessing}\\tokens, spelling, lemmas, stop words};
+\node[b,right=of c](d){\textbf{Features}\\BBoW, BoW, TF-IDF, SVD, embeddings};
+\node[b,right=of d](e){\textbf{Model training}\\62 classifiers, 27 clusterings};
+\node[b,right=of e](f){\textbf{Evaluation}\\macro F1, AUROC,\\confusion matrix};
+\foreach \x/\y in {a/c,c/d,d/e,e/f}\draw[->,accent,thick](\x)--(\y);
+\end{tikzpicture}
+\caption{The pipeline, from a raw report to a result.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Data selection}
+
+\textbf{Four causes.} We use \cls{Human Factors}, \cls{Aircraft}, \cls{Procedure} and \cls{Weather}. Together they cover 77\% of the reports since 2009. The next big category, \cls{Ambiguous}, means that the expert could not choose one cause, so there is nothing to learn from it.
+
+\textbf{The newest 20,000 reports.} They come from December 2021 to August 2026. New reports use the same language and the same rules for choosing the cause. The size is also practical: we could train all models many times. In Section~\ref{sec:moredata} we check if using more reports would help.
+
+\textbf{Training and test data.} We put aside 20\% of the reports (4,000) as a test set, with the same share of each class. The models learn only from the other 16,000. The vocabulary, the TF-IDF weights, SVD and all embeddings are also fitted only on the training part, so no information leaks from the test set. The one exception is the spelling dictionary described below: it uses all texts, but never the labels.
+
+\begin{table}[ht]
+\centering\small
+\caption{Number of reports in each class.}
+\label{tab:classes}
+\begin{tabular}{lrrrr}
+\toprule
+Class & All & Training & Test & Share\\
+\midrule
+Aircraft & 8,641 & 6,913 & 1,728 & 43.2\%\\
+Human Factors & 8,300 & 6,640 & 1,660 & 41.5\%\\
+Procedure & 2,145 & 1,716 & 429 & 10.7\%\\
+Weather & 914 & 731 & 183 & 4.6\%\\
+\midrule
+Total & 20,000 & 16,000 & 4,000 & 100\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The classes are far from equal (Table~\ref{tab:classes}): there are over nine \cls{Aircraft} reports for every \cls{Weather} report. To balance this, most of our models use class weights: mistakes on the small classes cost more during training.
+
+\section{Text preprocessing}
+\label{sec:preprocessing}
+
+Aviation text is not normal English. It is full of short forms, codes and typing mistakes, so we adapted the usual steps to it:
+
+\begin{enumerate}
+\item \textbf{Cleaning of raw text.} We remove artificial codes such as \texttt{ZZZ}, which hide the names of airports, and repair numbers broken by the export (\texttt{36;700}).
+\item \textbf{Tokenization.} The text is divided into tokens: words, numbers and punctuation marks.
+\item \textbf{Standardizing.} Aviation abbreviations are expanded. For example \texttt{FO} becomes \emph{first officer} and \texttt{RWY} becomes \emph{runway}.
+\item \textbf{Correcting spelling.} A rare token is changed to a common word from our corpus if they differ by one edit (\emph{aprroach} $\rightarrow$ \emph{approach}). A normal spell checker would ``correct'' aviation terms.
+\item \textbf{Lemmatization.} Each word is changed to lowercase and to its lemma, which is its dictionary form (\emph{encountered} $\rightarrow$ \emph{encounter}). We use the WordNet lemmatizer~\cite{bird2009}. First we do part-of-speech (POS) tagging, because the lemma depends on whether the word is a noun or a verb.
+\item \textbf{Removing stop words and punctuation.} We remove very common words, but \textbf{keep} \emph{not, no, up, down, on, off, above, below}. In aviation ``gear up'' and ``gear down'' are two very different stories.
+\end{enumerate}
+
+\begin{story}
+\textbf{Before:} \textit{We were cruising at FL 370 in IMC and encountered severe turbulence. The aircraft's altitude initially went down to 36;700; then up to 37;670 [\ldots] The FO was PF [\ldots]}\\[1mm]
+\textbf{After:} \texttt{\small cruise fl imc encounter severe turbulence aircraft altitude initially go down up [\ldots] first officer pilot fly [\ldots]}\hfill{\small (ASRS report 2297823)}
+\end{story}
+
+After preprocessing, half of the reports have fewer than 120 tokens (before it was 217). The longest one still has 2,006.
+
+\textbf{Why lemmatization and not stemming?} Stemming only cuts the end of a word with simple rules. It is faster and gives a smaller vocabulary, but the result is often not a real word: \emph{miserable} becomes \emph{miser}. A lemma is always easy to read, and we wanted to understand what our models learn. In Section~\ref{sec:textforms} we check if this choice changes the quality.
+
+\section{Feature generation}
+
+We compare ten methods from four families, from very simple to more advanced (Table~\ref{tab:repr}). The idea was to see what we really gain from each new level.
+
+\begin{table}[ht]
+\centering\small
+\caption{Methods of feature generation.}
+\label{tab:repr}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{33mm}Yr}
+\toprule
+Method & How it works and why we use it & Size\\
+\midrule
+BBoW, BoW, TF-IDF~\cite{salton1988} & Binary Bag of Words checks if a word is in the document. Bag of Words (BoW) counts it. TF-IDF also gives more weight to words that are rare in the corpus. Simple, fast and easy to explain. TF-IDF is our baseline. & 3,000\\
+BoW / TF-IDF + SVD~\cite{deerwester1990} & Latent semantic analysis (LSA). SVD reduces the number of dimensions: words that often appear together are joined into hidden topics. & 100\\
+Word2Vec~\cite{mikolov2013}: CBOW, Skip-gram, Skip-gram + TF-IDF & Every word gets a dense vector (embedding) learned from its neighbours, so similar words are close to each other. The document is the average of its words, in the last version with TF-IDF weights. & 100\\
+Doc2Vec~\cite{le2014}: PV-DBOW, PV-DM & Learns one embedding for the whole document. & 100\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In the first family we use unigrams and bigrams (single words and pairs of words), so \emph{wake turbulence} can be one feature. We keep the 3,000 most frequent ones. Most words do not appear in a given report, so the result is a \textbf{sparse matrix}, with zeros in most places. For the models that need it, we normalise each row to length~1 (Euclidean norm), so that a long report is not more important than a short one. The dense vectors are standardised instead.
+
+We trained Word2Vec on our own corpus, because words should have the meaning that they have in this domain. It learned aviation language without any help. By cosine similarity, the closest words to \emph{turbulence} are \emph{chop}, \emph{updraft} and \emph{downdraft}. Close to \emph{checklist} we find \emph{QRH}, the book of emergency checklists.
+
+\section{Model training}
+
+\textbf{Five classic models} work on these vectors: Logistic Regression, Linear SVM, SVM with RBF kernel~\cite{cortes1995}, Random Forest~\cite{breiman2001} and a small neural network (MLP). They represent different ideas: straight borders between classes, curved borders, many decision trees and a neural network. With ten kinds of vectors this gives 50 experiments.
+
+\textbf{Four sequence networks} read the tokens in order, like a person does, so they can use the context: a simple RNN, LSTM~\cite{hochreiter1997}, which has a memory state, BiLSTM, which reads in both directions, and TextCNN~\cite{kim2014}, which uses 1D convolution with filters of 3, 4 and 5 tokens and global max pooling. Each one starts from random word vectors, from CBOW or from Skip-gram, which gives 12 more experiments. To avoid overfitting we use dropout and early stopping. The networks read the first 180 tokens of a report. This covers 70\% of the reports completely.
+
+\section{Evaluation}
+\label{sec:metrics}
+
+A model that always answers \cls{Aircraft} would be right in 43\% of cases and would be useless. This is why accuracy is not enough. Our main measure is \textbf{macro F1}:
+\begin{equation}
+F_1 = \frac{2\cdot \text{precision}\cdot \text{recall}}{\text{precision}+\text{recall}},\qquad
+\text{macro } F_1=\frac{1}{4}\sum_{c=1}^{4}F_1(c).
+\end{equation}
+Precision tells how many reports given to a class really belong to it, and recall tells how many reports of a class were found. We calculate F1 for each class and take the average, so the small class \cls{Weather} is as important as the big class \cls{Aircraft}.
+
+The micro-average is another common choice for classes of different size. In our task every report has exactly one label, and then micro F1 is equal to accuracy. So we report both: accuracy shows the quality for an average report, and macro F1 shows if a model forgets the small classes. We also use the confusion matrix and the area under the ROC curve (AUROC), which tells how well a model puts reports in order (0.5 is guessing, 1.0 is perfect).
+
+ To check if a difference between two models is real, we repeat the comparison on 1,000 random samples of the test set (bootstrap) and calculate the range that contains 95\% of the results.
+
+The experiments were made in Python with scikit-learn~\cite{pedregosa2011}, gensim~\cite{rehurek2010} and PyTorch~\cite{paszke2019}.

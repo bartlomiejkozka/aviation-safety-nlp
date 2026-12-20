@@ -1,0 +1,12 @@
+# Python 3.12 recommended (gensim has no wheels for 3.14 yet)
+pandas
+numpy
+scipy
+scikit-learn
+gensim
+nltk
+matplotlib
+pyarrow
+streamlit
+torch                   # optional: deep sequence models
+sentence-transformers   # optional: pretrained transformer embeddings

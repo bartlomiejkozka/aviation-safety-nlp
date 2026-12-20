@@ -1,0 +1,44 @@
+\chapter{Clustering: groups without labels}
+\label{ch:clustering}
+
+So far the models knew the correct answers during training. In this chapter we hide them and use clustering, which looks for hidden structure in the data and divides the reports into groups by itself. If the groups were the same as our four causes, nobody would have to label the reports at all.
+
+We used 4,000 training reports, nine kinds of vectors and three methods: K-Means and agglomerative clustering, both with four groups, and DBSCAN~\cite{ester1996}, which chooses the number of groups itself. We left out Doc2Vec PV-DM, because it was the weakest in classification. To compare the groups with the real causes we use \textbf{NMI}: 0 means no connection and 1 means the same groups.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.58\textwidth]{heatmap_clustering}
+\caption{Agreement (NMI) between the groups found by the computer and the real causes.}
+\label{fig:nmi}
+\end{figure}
+
+The agreement is low (Figure~\ref{fig:nmi}). The best result is \textbf{0.244} for Doc2Vec with K-Means. DBSCAN does not work here: it looks for dense areas with empty space between them, but the reports form one big cloud, so it puts almost everything into one group (Figure~\ref{fig:pca}, left).
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.92\textwidth]{final_clusters_2d}
+\caption{Reports drawn in two dimensions: real causes (left) and groups found by K-Means (right). The two dimensions keep only 8\% of the information, so this is just a rough map.}
+\label{fig:pca}
+\end{figure}
+
+\section{What did the computer find instead?}
+
+\begin{table}[ht]
+\centering\small
+\caption{Four groups found by Doc2Vec + K-Means. The names are our own interpretation.}
+\label{tab:clusters}
+\begin{tabularx}{\textwidth}{lrYl}
+\toprule
+Group & Reports & Typical words & Most common cause\\
+\midrule
+In the air, close to the airport & 1,319 & traffic, approach, altitude, turn, final & Human Factors (70\%)\\
+Runway and small aircraft & 813 & runway, engine, power, landing, student & Aircraft (59\%)\\
+Technical problem in an airliner & 1,064 & checklist, QRH, maintenance, dispatch & Aircraft (90\%)\\
+At the gate & 804 & gate, crew, push, brake, ramp, door & Human Factors (56\%)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Low agreement does not mean that the groups are bad. Table~\ref{tab:clusters} shows that they make sense. The computer divided the reports by \textbf{where and when the event happened}, not by why it happened. This is logical: most words in a report describe the scene, and only a few describe the cause. To find the cause, the computer needs examples from an expert. To find the type of situation, it does not.
+
+\textbf{One warning.} With simple word counts and normal (Euclidean) distance, the groups showed mainly the length of the report: 73\% of the differences between groups came from the length. The silhouette, a popular measure of cohesion (how close the reports in one cluster are) and separation (how far the clusters are from each other), was still high. After normalising the vectors this effect was gone. A good number does not always mean a good result.
+
+Agglomerative clustering gives similar quality to K-Means, but it needs much more time and memory for bigger data. For 7,500 reports it was already nine times slower, so for the whole database we would choose K-Means.

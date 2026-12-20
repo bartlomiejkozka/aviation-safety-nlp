@@ -1,0 +1,67 @@
+\chapter{Conclusions}
+\label{ch:conclusions}
+
+We started with a simple question: can a computer read a safety report and tell what caused the problem? We went through the whole data mining process: data acquisition, text preprocessing, feature generation, model training and evaluation. After 62 classification models and 27 clustering experiments our answer is: \textbf{yes, in about four out of five cases, and when it is wrong, it is often wrong in a sensible way.}
+
+\section{Answers to our questions}
+
+\textbf{Q1. How well can a computer find the cause?} Our best models have a macro F1 of about 0.70 and an accuracy of 77--80\%. Random guessing gives a macro F1 of 0.26, and always choosing the biggest class gives 0.15. \cls{Aircraft} is found in over 90\% of cases. \cls{Weather} is also recognised well, although it is only 4.6\% of the data. \cls{Procedure} is the hardest: TF-IDF with RBF SVM finds only 31\% of it.
+
+\textbf{Q2. Which method is the best, and do we need a neural network?} This was the biggest surprise of the project. \textbf{The simplest methods did an excellent job} (Table~\ref{tab:simple}). Bag of Words, which only counts words and bigrams, has the best macro F1 of all 62 models: \textbf{0.705}. TF-IDF is right behind it with 0.698 and has the best accuracy: \textbf{79.7\%}. No embedding, neural network or transformer beat them.
+
+\begin{table}[ht]
+\centering\small
+\caption{Macro F1 of simple and complex methods on the same 4,000 test reports.}
+\label{tab:simple}
+\begin{tabular}{lrrr}
+\toprule
+Method & Linear SVM & RBF SVM & Network\\
+\midrule
+Bag of Words & 0.688 & \textbf{0.705} & \\
+TF-IDF & \textbf{0.693} & 0.698 & \\
+TF-IDF + SVD (LSA) & 0.668 & 0.695 & \\
+Word2Vec Skip-gram + TF-IDF & 0.662 & 0.698 & \\
+Doc2Vec PV-DBOW & 0.648 & 0.696 & \\
+MPNet (transformer, not trained further) & 0.657 & 0.694 & \\
+\midrule
+TextCNN and BiLSTM (both with Skip-gram) & & & 0.686\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The differences at the top are small. Bag of Words is better than TF-IDF by only 0.007, and the 95\% range of this difference contains zero, so it is a draw. But this is exactly the point. \textbf{The complex methods were harder to build and to explain, and they did not give a better macro F1.} With the fast Linear SVM the simple vectors are even in front: 0.693 for TF-IDF and 0.688 for Bag of Words, but only 0.668 for the best dense vector.
+
+Why does it work so well? In these reports single words already say a lot. \emph{Engine}, \emph{turbulence} or \emph{wake} point to the cause almost without any context. Good preprocessing also helps. It raised the result of TF-IDF with Linear SVM from 0.664 to 0.690, and lemmatization and stemming were equally good.
+
+If we had to choose one model, we would take \textbf{TF-IDF with Linear SVM}. It learns in 1.3 seconds, while the winner needs 217 seconds for only 0.012 more, and we can see which words are behind its decisions. Complex models still have their strong sides: TextCNN has the best AUROC (0.917), and BiLSTM finds 90\% of the \cls{Weather} reports, compared with 74\% for TF-IDF with RBF SVM. So \textbf{it does not always make sense to reach for the newest and most complicated model. Start with a simple one, measure it, and add complexity only when the numbers show that it helps.}
+
+\textbf{Q3. Where are the mistakes, and why?} The confusion matrix shows that about half of them are between \cls{Procedure} and \cls{Human Factors}. We compared the mistakes with the additional notes of the experts. In 64\% of the 811 mistakes the model pointed to something that the expert also saw as a part of the problem (30\% for a random wrong answer). An incident rarely has one cause, but the database asks for one. \textbf{This is the most important thing we learned: before building a bigger model, check if the question has only one good answer.}
+
+\textbf{Q4. Can clustering find the causes without labels?} No. The best agreement with the real causes (NMI) is only 0.244, where 1 means the same groups. Clustering finds another hidden structure, and it also makes sense: events in the air near the airport, on the runway, at the gate, and technical problems. The text says clearly \emph{where} something happened. To learn \emph{why}, the computer needs the knowledge of an expert.
+
+\section{Why it matters}
+
+We think that such a tool can be useful today, as a helper and not as a judge. It could label the easy half of the reports with 90\% accuracy and leave the difficult half to people. It could also give two suggestions, and the right one would be there in 96\% of cases.
+
+The data also taught us something about flying. The most common problem is not a broken engine or a storm. It is a person who missed or misunderstood one piece of information. And the words used by pilots show new dangers, like drones or false GPS signals, that the fixed list of causes does not show.
+
+\section{Limits of our work}
+
+\begin{itemize}
+\item The reports are voluntary and not verified. They show what people \emph{report}, not how often it happens.
+\item We used four causes. The real list is longer, and some reports do not fit any cause well.
+\item We compared many models on one test set, so the best result can be slightly too optimistic.
+\item The sequence networks read only the first 180 tokens of each report, and the transformers were not trained further on our corpus. With more work, both could give better results.
+\end{itemize}
+
+\section{What we would do next}
+
+\begin{enumerate}
+\item \textbf{Predict many causes at once.} The experts' lists of contributing factors are already in the data. After Q3, this is the natural next step.
+\item \textbf{Train a transformer further on aviation text.} General models were close to our best results without any aviation training, so there is probably room to grow.
+\item \textbf{Build an early warning system} that watches how often new words and topics appear and tells the experts when something starts to grow.
+\end{enumerate}
+
+\begin{story}
+In 1974 one crew knew about the danger, but their warning did not reach the next one. Today the warnings are collected, hundreds of thousands of them, written by people who wanted others to be safer. The difficult part now is to read them all. Our project shows that a computer can help with this, and that it does not need the most complicated model to do it. Sometimes it is enough to clean the text well and count the words.
+\end{story}

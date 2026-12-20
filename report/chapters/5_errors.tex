@@ -1,0 +1,71 @@
+\chapter{Where the models are wrong}
+\label{ch:errors}
+
+\section{Easy and difficult classes}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.95\textwidth]{confusion}
+\caption{Confusion matrices: answers for each true class. A perfect model would have 100\% on the diagonal.}
+\label{fig:conf}
+\end{figure}
+
+Figure~\ref{fig:conf} shows the confusion matrices of two good models of different types. They have the same problem. \cls{Aircraft} is easy (over 90\% correct), because technical problems have their own words. \cls{Weather} is also recognised well, even though it is the smallest class. The real problem is \cls{Procedure}: only 31\% is correct, and more than half is called \cls{Human Factors}.
+
+This is an interesting result. \cls{Procedure} has over twice as many training examples as \cls{Weather}, but it is much harder. So the number of examples is not the main problem. The \emph{meaning} of the class is.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.92\textwidth]{final_per_class_roc_curves}
+\caption{ROC curves for each class. The closer to the upper left corner, the better. \cls{Procedure} is the hardest class for every model.}
+\label{fig:roc}
+\end{figure}
+
+The words with the highest weights (Table~\ref{tab:words}) show that the model learned sensible things. They also show one shortcut: \emph{drone} is the strongest word for \cls{Human Factors}, because almost 90\% of the reports about drone flights in our data have this cause. The model did not learn what a human mistake is in this case. It learned who usually makes it.
+
+\begin{table}[ht]
+\centering\small
+\caption{Words with the highest weight for each class (TF-IDF + Logistic Regression).}
+\label{tab:words}
+\begin{tabular}{ll}
+\toprule
+Class & Words\\
+\midrule
+Aircraft & engine, failure, smell, QRH, normal, return\\
+Human Factors & drone, inadvertently, mistake, distract, future, bag\\
+Procedure & wake, wake turbulence, procedure, remove, traffic\\
+Weather & wind, turbulence, weather, ice, gust, severe\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Is it always a mistake?}
+\label{sec:ismistake}
+
+Think about this situation: a controller gives an unclear instruction, the pilot does not ask about it, and the plane flies too low. Is it a bad procedure or a human mistake? Probably both. But the main cause must be \emph{one}.
+
+Luckily, we can check this. Apart from the main cause, ASRS experts also write a list of \emph{contributing factors}, which are all the things that played a role. In our test set 46\% of the reports have more than one. We did not use this list for training, so we could use it as an independent check of the mistakes of TF-IDF + RBF SVM:
+
+\begin{story}
+\begin{itemize}[leftmargin=4mm]
+\item In \textbf{64\%} of all 811 mistakes, the answer of the model \textbf{is on the expert's list} of contributing factors. For a random wrong answer it would be 30\%.
+\item When the model says \cls{Human Factors} and the main cause is \cls{Procedure}, the expert also named human factors in \textbf{84\%} of cases.
+\item If only one of our four causes is on the list, the accuracy is \textbf{90\%}. If there are more, it falls to 63\%.
+\end{itemize}
+\end{story}
+
+So most of the mistakes are not nonsense. The model finds a \emph{real} cause, but not the one that the expert put first. It also explains why so many different models stop close to 0.70: a part of the problem is in the question, not in the models. Other researchers also write that experts do not always agree on such labels~\cite{jonk2023}.
+
+\section{Can it be useful in practice?}
+
+A model with 75--80\% accuracy should not replace an expert, but it can help. We checked two simple ideas.
+
+\textbf{Two suggestions instead of one.} If TF-IDF + RBF SVM can give two answers, the correct one is among them in \textbf{96\%} of cases. An expert could choose from two options instead of starting from zero.
+
+\textbf{Let the model say ``I am not sure''.} Logistic Regression gives a confidence for every answer. Figure~\ref{fig:cov} shows what happens if we accept only the most confident answers and send the rest to a person.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=.7\textwidth]{coverage}
+\caption{Accuracy of TF-IDF + Logistic Regression when only the most confident answers are accepted.}
+\label{fig:cov}
+\end{figure}
+
+For half of the reports the accuracy is \textbf{90\%}, and for the most certain quarter it is 96\%. This means that the computer could do the easy half of the work, and people could spend their time on the difficult and more interesting reports.

@@ -1,0 +1,93 @@
+\documentclass[en,11pt,openany]{aghdpl}
+% Build: pdflatex report && bibtex report && pdflatex report && pdflatex report
+\usepackage[english]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{mathtools}
+\usepackage{array,tabularx,booktabs}
+\usepackage{cite}
+\usepackage{placeins}
+\usepackage[most]{tcolorbox}
+\usetikzlibrary{positioning}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+
+% ---------------------------------------------------------------- title data
+\author{Bartłomiej Kózka, Antoni Kucharski, B. Jucha}
+\shortauthor{B. Kózka, A. Kucharski, B. Jucha}
+\titlePL{}
+\titleEN{Listening to Pilots: Finding the Causes of Aviation Incidents in 20,000 NASA Safety Reports}
+\shorttitlePL{}
+\shorttitleEN{Finding the Causes of Aviation Incidents in Text}
+\thesistype{Project report}
+\supervisor{}
+\degreeprogramme{}
+\faculty{Faculty of Electrical Engineering, Automatics,\protect\\[-1mm] Computer Science and Biomedical Engineering}
+\date{December 2026}
+\acknowledgements{}
+
+% ---------------------------------------------------------------- layout
+\geometry{lmargin=25mm, rmargin=25mm, tmargin=27mm, bmargin=25mm}
+\linespread{1.15}\selectfont
+\titlespacing{\chapter}{0pt}{0mm}{8mm}
+\titlespacing{\section}{0mm}{5mm plus 1mm minus 1mm}{2mm}
+\titlespacing{\subsection}{0mm}{4mm plus 1mm minus 1mm}{1.5mm}
+\setlength{\parskip}{1.2mm plus .4mm}
+\setlength{\parindent}{0mm}
+\setlist{topsep=1mm, itemsep=.6mm, parsep=0mm}
+\captionsetup{margin=6mm}
+\raggedbottom
+\renewcommand{\cftbeforetoctitleskip}{0mm}
+\renewcommand{\cftaftertoctitleskip}{4mm}
+\setlength{\cftbeforechapskip}{.6mm}
+\setlength{\cftsecnumwidth}{10mm}
+\renewcommand{\topfraction}{.9}\renewcommand{\bottomfraction}{.8}
+\renewcommand{\textfraction}{.07}\renewcommand{\floatpagefraction}{.75}
+
+\definecolor{accent}{HTML}{1F5FAE}
+\newtcolorbox{story}{enhanced, breakable, colback=accent!5, colframe=accent!5, boxrule=0pt, arc=1mm,
+  borderline west={1mm}{0pt}{accent}, left=4mm, right=3mm, top=1.5mm, bottom=1.5mm, before skip=3mm, after skip=3mm}
+\newcommand{\cls}[1]{\textit{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}p{18mm}}
+
+\makeatletter
+\newcommand{\reporttitle}{%
+\begin{titlepage}\centering
+\includegraphics[scale=0.6]{agh}\par\vspace{4mm}
+{\sffamily\large\bfseries AGH University of Krakow\par}\vspace{1mm}
+{\sffamily\small\bfseries\MakeUppercase{\@faculty}\par}\vspace{24mm}
+{\sffamily\Large\@thesistype\par}\vspace{9mm}
+{\sffamily\LARGE\bfseries Listening to Pilots\par}\vspace{4mm}
+{\sffamily\Large\itshape Finding the Causes of Aviation Incidents\\[1mm] in 20,000 NASA Safety Reports\par}
+\vfill
+\begin{flushleft}\sffamily
+\begin{tabular}{@{}p{30mm}l}
+Authors: & Bartłomiej Kózka\\ & Antoni Kucharski\\ & B. Jucha\\[2mm]
+Course: & Advanced Data Mining\\
+Teacher: & Marcin Szpyrka\\
+\end{tabular}
+\end{flushleft}\vspace{18mm}
+{\small\sffamily Kraków, \@date\par}
+\end{titlepage}}
+\makeatother
+
+\begin{document}
+\reporttitle
+\fancypagestyle{plain}{\fancyhf{}\fancyhead[RO,LE]{\bfseries\thepage}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}}
+\setcounter{tocdepth}{1}
+\setcounter{page}{2}
+{\setlength{\parskip}{0mm}\linespread{1.08}\selectfont\tableofcontents}
+\clearpage
+\include{chapters/1_introduction}
+\include{chapters/2_data}
+\include{chapters/3_methods}
+\include{chapters/4_results}
+\include{chapters/5_errors}
+\include{chapters/6_clustering}
+\include{chapters/7_app}
+\include{chapters/8_conclusions}
+\bibliographystyle{unsrt}
+\renewcommand{\bibname}{References}
+\begingroup\footnotesize\bibliography{references}\endgroup
+\addcontentsline{toc}{chapter}{References}
+\end{document}
